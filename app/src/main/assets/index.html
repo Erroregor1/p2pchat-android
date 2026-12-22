@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>P2P-чат</title>
+<script>
+(function(){ var t = 'system'; try { t = localStorage.getItem('theme') || 'system'; } catch(e) {}
+  window.THEME = t;
+  var dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light'; })();
+</script>
+<style>
+:root,:root[data-theme="dark"]{      /* тёмная тема - Gruvbox Dark */
+--bg:#282828;--panel:#32302f;--panel2:#3c3836;--line:#504945;--text:#ebdbb2;--muted:#a89984;
+--lav:#fabd2f;--mint:#b8bb26;--peach:#fe8019;--pink:#fb4934;--q3:#b8bb26;--q2:#fabd2f;--q1:#fb4934;--q0:#665c54;
+--on-accent:#282828;--out-bg:#3d3729;--out-line:#67552a;--scrim:rgba(0,0,0,.6);--shadow:rgba(0,0,0,.45);--bad-line:#7c3a32;
+--av1:#fabd2f;--av2:#b8bb26;--av3:#8ec07c;--av4:#83a598;--av5:#d3869b;--av6:#fe8019;--av7:#fb4934;--on-av:#282828;color-scheme:dark}
+:root[data-theme="light"]{             /* светлая тема - Solarized Light */
+--bg:#fdf6e3;--panel:#eee8d5;--panel2:#e4ddc8;--line:#ddd6c1;--text:#586e75;--muted:#839496;
+--lav:#268bd2;--mint:#859900;--peach:#cb4b16;--pink:#dc322f;--q3:#859900;--q2:#b58900;--q1:#dc322f;--q0:#93a1a1;
+--on-accent:#fdf6e3;--out-bg:#e3e9e1;--out-line:#bcd6de;--scrim:rgba(7,54,66,.35);--shadow:rgba(7,54,66,.2);--bad-line:#ecb9ad;
+--av1:#b58900;--av2:#cb4b16;--av3:#dc322f;--av4:#d33682;--av5:#6c71c4;--av6:#268bd2;--av7:#2aa198;--on-av:#fdf6e3;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.hidden{display:none!important}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px 10px;min-height:56px}
+header h1{font-size:20px;margin:0;font-weight:650;flex:1;letter-spacing:-.01em}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pill{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.eco{color:var(--peach);border-color:var(--line)}
+.pill.ok{color:var(--mint);border-color:var(--line)}
+.muted{color:var(--muted)}
+.small{font-size:12.5px}
+/* нижняя навигация */
+nav{display:flex;border-top:1px solid var(--line);background:var(--bg)}
+nav button{flex:1;padding:9px 0 10px;color:var(--muted);font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:3px;position:relative}
+nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--lav)}
+nav .badge{position:absolute;top:4px;left:calc(50% + 6px)}
+.badge{background:var(--lav);color:var(--on-accent);font-size:11px;font-weight:700;min-width:19px;height:19px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
+/* световой индикатор качества связи */
+.led{width:10px;height:10px;border-radius:50%;flex-shrink:0;background:var(--q0)}
+.led.q3{background:var(--q3);box-shadow:0 0 8px var(--q3)}
+.led.q2{background:var(--q2);box-shadow:0 0 8px var(--q2)}
+.led.q1{background:var(--q1);box-shadow:0 0 8px var(--q1);animation:blink 1.2s infinite}
+.led.big{width:14px;height:14px}
+@keyframes blink{50%{opacity:.35}}
+.c3{color:var(--q3)}.c2{color:var(--q2)}.c1{color:var(--q1)}.c0{color:var(--q0)}
+/* списки */
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px;width:100%;text-align:left}
+.row:active{background:var(--panel)}
+.av{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:650;font-size:16px;flex-shrink:0;position:relative;color:var(--on-av)}
+.av img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.av .cam{position:absolute;right:-3px;bottom:-3px;background:var(--panel2);border:2px solid var(--bg);border-radius:50%;width:24px;height:24px;font-size:12px;display:flex;align-items:center;justify-content:center}
+.av .led{position:absolute;right:0;bottom:1px;border:2px solid var(--bg);width:13px;height:13px}
+.av.grp{border-radius:14px}
+.body{flex:1;min-width:0}
+.ping{font-size:11px;line-height:1.1;margin-bottom:2px;font-variant-numeric:tabular-nums}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:12px;color:var(--muted);flex-shrink:0}
+.hop{font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.empty{padding:40px 24px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--text);margin-bottom:6px;font-size:16px}
+.search{margin:0 16px 8px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.search input{flex:1;background:none;border:0;outline:none;padding:11px 0}
+.chips{display:flex;gap:8px;padding:0 16px 8px;flex-wrap:wrap}
+.chip{font-size:13px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.chip.on{border-color:var(--lav);color:var(--lav)}
+.fab{position:absolute;right:18px;bottom:76px;background:var(--lav);color:var(--on-accent);font-weight:650;padding:13px 18px;border-radius:16px;box-shadow:0 6px 20px var(--shadow)}
+.check{width:22px;height:22px;border-radius:7px;border:2px solid var(--line);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--on-accent);font-size:14px}
+.check.on{background:var(--mint);border-color:var(--mint)}
+/* чат */
+.chathead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);min-height:60px}
+.back{width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;color:var(--lav)}
+.back svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chathead .body{cursor:pointer}
+.chathead .name{font-size:16px}
+#msgs{padding:12px 12px 6px;display:flex;flex-direction:column;gap:4px}
+.day{align-self:center;font-size:12px;color:var(--muted);margin:10px 0 4px}
+.sys{align-self:center;font-size:12.5px;color:var(--muted);background:var(--panel);padding:5px 12px;border-radius:99px;margin:6px 0;text-align:center}
+.b{max-width:82%;padding:7px 11px 6px;border-radius:16px;background:var(--panel);border:1px solid var(--line);align-self:flex-start;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap;user-select:text}
+.b.out{align-self:flex-end;background:var(--out-bg);border-color:var(--out-line)}
+.b .who{font-size:12.5px;font-weight:600;color:var(--lav);margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b .t{display:flex;justify-content:flex-end;align-items:center;gap:6px;font-size:11px;color:var(--muted);margin-top:2px;white-space:nowrap}
+.st{font-size:11px}
+.st.queue{color:var(--peach)}.st.sent{color:var(--muted)}.st.dlv{color:var(--mint)}
+.img{display:block;max-width:100%;width:240px;border-radius:11px;margin:2px 0;background:var(--panel2)}
+.file{display:flex;gap:10px;align-items:center;min-width:210px;padding:4px 0}
+.fic{width:40px;height:40px;border-radius:10px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.bar{height:4px;border-radius:2px;background:var(--line);margin-top:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--lav)}
+.facts{display:flex;gap:12px;margin-top:4px}
+.facts button{color:var(--lav);font-size:13px}
+.compose{display:flex;gap:6px;align-items:flex-end;padding:8px 10px 10px;border-top:1px solid var(--line)}
+.compose .ib{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:var(--muted);flex-shrink:0}
+.compose .ib svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.compose textarea{flex:1;min-width:0;resize:none;max-height:120px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;outline:none;font:inherit;color:inherit}
+.compose textarea:focus{border-color:var(--lav)}
+.send{background:var(--lav)!important;color:var(--on-accent)!important}
+/* карточки и формы */
+.card{margin:0 16px 12px;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.card h3{margin:0 0 10px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.kv:first-of-type{border-top:0}
+.kv span:last-child{text-align:right;color:var(--muted)}
+.field{display:block;margin-bottom:12px}
+.field span{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+.field input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;outline:none}
+.field input:focus{border-color:var(--lav)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--lav);color:var(--on-accent);font-weight:650;border-radius:12px;padding:11px 16px}
+.btn.ghost{background:none;border:1px solid var(--line);color:var(--text);font-weight:500}
+.btn.danger{background:none;border:1px solid var(--bad-line);color:var(--pink);font-weight:500}
+.btn.wide{width:100%}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;padding:8px 0;border-radius:9px;color:var(--muted);font-size:14px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.seg button.on{background:var(--panel2);color:var(--text)}
+.note{font-size:13px;color:var(--muted);margin-top:10px}
+.err{color:var(--pink);font-size:13px;min-height:18px;margin:4px 0 8px}
+/* карта сети */
+#mapsvg{display:block;width:100%;height:auto}
+#mapsvg text{font:11px system-ui,sans-serif;fill:var(--text)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.sheet{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:flex-end;z-index:10}
+.sheet>div{background:var(--panel);width:100%;max-height:80%;overflow-y:auto;border-radius:20px 20px 0 0;padding:8px 0 18px}
+.sheet h2{font-size:16px;margin:12px 16px 8px}
+.intro{padding:28px 22px}
+.intro h1{font-size:24px;margin:10px 0 6px}
+.dlg{position:absolute;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:30;padding:24px}
+.dlg>div{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;max-width:360px;width:100%}
+.dlg h2{margin:0 0 8px;font-size:17px}
+.dlg p{margin:0 0 16px;color:var(--muted);font-size:14px;white-space:pre-line}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end}
+.btn.red{background:var(--pink);color:var(--on-accent)}
+.tabs{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;flex-shrink:0}
+.tabs button{font-size:13px;padding:7px 12px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.tabs button.on{border-color:var(--lav);color:var(--lav)}
+.act{color:var(--lav);font-size:13px;padding:6px 4px;white-space:nowrap}
+.act.red{color:var(--pink)}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;padding:14px 18px;font-size:15px;text-align:left}
+.menu button:active{background:var(--panel2)}
+.menu button.red{color:var(--pink)}
+.danger{display:flex;flex-direction:column;gap:8px}
+.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:9px 16px;border-radius:12px;font-size:14px;z-index:20;max-width:90%}
+</style></head><body>
+
+<!-- Первый запуск: профиль сотрудника -->
+<div id="setup" class="screen hidden"><div class="scroll intro">
+  <div class="pill ok">P2P-чат · без интернета</div>
+  <h1 id="setupTitle">Регистрация</h1>
+  <p class="muted">ФИО, должность и телефон увидят коллеги в справочнике — по ним вас найдут и напишут вам. Данные хранятся только на устройствах сети.</p>
+  <form id="setupForm">
+    <label class="field"><span>ФИО *</span><input name="fio" autocomplete="name" required maxlength="80" placeholder="Иванов Иван Иванович"></label>
+    <label class="field"><span>Должность *</span><input name="pos" required maxlength="80" placeholder="Мастер участка"></label>
+    <label class="field"><span>Подразделение</span><input name="dept" maxlength="80" placeholder="Цех №1"></label>
+    <label class="field"><span>Телефон</span><input name="phone" type="tel" data-phone placeholder="+7 (000) 000-00-00"></label>
+    <label class="field" id="passField"><span>Пароль * <span class="muted">(не короче 4 символов)</span></span><input name="pass" type="password" autocomplete="new-password"></label>
+    <label class="field" id="pass2Field"><span>Повторите пароль *</span><input name="pass2" type="password" autocomplete="new-password"></label>
+    <div class="err" id="setupErr"></div>
+    <button class="btn wide" id="setupBtn">Зарегистрироваться</button>
+  </form>
+  <button id="toLogin" type="button" class="btn ghost wide hidden" style="margin-top:10px" onclick="showLogin()">У меня уже есть аккаунт на этом телефоне</button>
+</div></div>
+
+<!-- Вход: аккаунты сотрудников на этом телефоне -->
+<div id="login" class="screen hidden"><div class="scroll intro">
+  <div class="pill ok">P2P-чат · без интернета</div>
+  <h1>Вход</h1>
+  <p class="muted">Выберите свой аккаунт на этом телефоне.</p>
+  <div id="accList"></div>
+  <button class="btn ghost wide" style="margin-top:14px" onclick="showSetup('register')">＋ Новый сотрудник</button>
+</div></div>
+
+<!-- Нет разрешения на локальную сеть (Android 17) -->
+<div id="perm" class="screen hidden"><div class="scroll intro">
+  <div class="led big q1"></div>
+  <h1>Нужен доступ к локальной сети</h1>
+  <p class="muted">Сообщения передаются напрямую между телефонами в Wi-Fi сети, без интернета и сервера. Android 17 требует для этого разрешения на доступ к устройствам в локальной сети (группа «Устройства поблизости»).</p>
+  <button class="btn wide" onclick="native('grantLan')">Разрешить доступ</button>
+</div></div>
+<div id="starting" class="screen hidden"><div class="empty" style="margin-top:30vh"><b>Запуск сети…</b>Поднимаем узел и ищем соседей</div></div>
+
+<!-- Основной экран -->
+<div id="main" class="screen hidden">
+  <header><h1 id="title">Чаты</h1><span id="hdrInfo" class="pill"></span></header>
+  <div id="tabChats" class="scroll"></div>
+  <div id="tabPeople" class="scroll hidden"></div>
+  <div id="tabNet" class="scroll hidden"></div>
+  <div id="tabMe" class="scroll hidden"></div>
+  <button id="fab" class="fab hidden" onclick="startGroup()">＋ Группа</button>
+  <nav>
+    <button data-tab="Chats" class="on"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Чаты<span id="unread" class="badge hidden"></span></button>
+    <button data-tab="People"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>Люди</button>
+    <button data-tab="Net"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="18.5" r="2"/><path d="M6.2 7.2l3.9 3.1M17.8 7.2l-3.9 3.1M6.6 17.7l3.6-3.9M17.4 17.2l-3.4-3.5"/></svg>Сеть</button>
+    <button data-tab="Me"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.4 4.2-6.6 8-6.6s7 2.2 8 6.6"/></svg>Профиль</button>
+  </nav>
+</div>
+
+<!-- Экран чата -->
+<div id="chat" class="screen hidden">
+  <div class="chathead">
+    <button class="back" onclick="goBack()" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div id="chatLed" class="led big"></div>
+    <div class="body" onclick="showInfo()"><div id="chatName" class="name"></div><div id="chatSub" class="sub"></div></div>
+  </div>
+  <div id="msgScroll" class="scroll"><div id="msgs"></div></div>
+  <form class="compose" id="composeForm">
+    <button type="button" class="ib" id="btnPhoto" aria-label="Сфотографировать"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button type="button" class="ib" id="btnFile" aria-label="Файл"><svg viewBox="0 0 24 24"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"/></svg></button>
+    <textarea id="text" rows="1" maxlength="4000" placeholder="Сообщение" enterkeyhint="send"></textarea>
+    <button class="ib send" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg></button>
+  </form>
+</div>
+
+<!-- Управление локальной базой -->
+<div id="db" class="screen hidden">
+  <div class="chathead">
+    <button class="back" onclick="goBack()" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="body"><div class="name">Данные на телефоне</div><div id="dbSub" class="sub"></div></div>
+  </div>
+  <div class="tabs" id="dbTabs">
+    <button data-t="over" class="on">Обзор</button><button data-t="people">Справочник</button>
+    <button data-t="chats">Чаты</button><button data-t="queue">Очереди</button><button data-t="files">Файлы</button>
+  </div>
+  <div id="dbBody" class="scroll"></div>
+</div>
+
+<div id="dlg" class="dlg hidden"><div><h2 id="dlgT"></h2><p id="dlgP"></p>
+  <input id="dlgIn" type="password" class="hidden" placeholder="Пароль" style="width:100%;margin:0 0 14px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none">
+  <div class="acts"><button class="btn ghost" id="dlgNo">Отмена</button><button class="btn" id="dlgOk"></button></div></div></div>
+
+<div id="sheet" class="sheet hidden" onclick="if(event.target===this)closeSheet()"><div id="sheetBody"></div></div>
+
+<script>
+// ===== транспорт: JS-мост Android или HTTP (тестовый сервер на ПК) =====
+const A = window.Android;
+const api = {
+  async state(rev){ return A ? A.state(String(rev)) : (await fetch('/api/state?rev='+rev)).text(); },
+  async messages(c){ return A ? A.messages(c) : (await fetch('/api/messages?chat='+encodeURIComponent(c))).text(); },
+  async act(o){ const s=JSON.stringify(o); return JSON.parse(A ? A.act(s) : await (await fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:s})).text()); },
+};
+function native(name, ...args){ if(A && A[name]) return A[name](...args); toast('Доступно в приложении на телефоне'); }
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const QTXT = {3:'отличная связь',2:'средняя связь',1:'плохая связь',0:'не в сети'};
+let COLORS = [];      // палитра аватаров - из CSS-переменных текущей темы
+function loadPalette(){ const cs = getComputedStyle(document.documentElement); COLORS = [1,2,3,4,5,6,7].map(i => cs.getPropertyValue('--av'+i).trim()); }
+let S = null, rev = 0, tab = 'Chats', chatId = null, peopleFilter = 'all', query = '', picking = null, sheetFn = null;
+
+function color(id){ let h=0; for(const c of String(id)) h=(h*31+c.charCodeAt(0))>>>0; return COLORS[h%COLORS.length]; }
+function avUrl(id, ava, acc){ return (A ? 'https://p2p.local' : '') + (acc ? '/acc/' : '/a/') + id + '?h=' + ava; }
+function avInner(id, name, ava, acc){ return ava ? `<img src="${avUrl(id, ava, acc)}" alt="">` : esc(initials(name)); }
+function initials(n){ const p=String(n||'?').trim().split(/\s+/); return ((p[0]||'?')[0]+(p[1]?p[1][0]:'')).toUpperCase(); }
+function ms(rtt){ return rtt==null||rtt<0 ? '…' : rtt+' мс'; }
+function pingLine(p){ // строка над именем: пинг и качество связи
+  if(!p || !p.online) return '<div class="ping c0">● не в сети</div>';
+  const hops = p.hops>1 ? ' · '+p.hops+' хопа' : '';
+  return `<div class="ping c${p.q}">● ${ms(p.rtt)}${hops}</div>`;
+}
+function ago(ts){
+  if(!ts) return 'давно'; const d=(Date.now()-ts)/1000;
+  if(d<90) return 'только что'; if(d<3600) return Math.round(d/60)+' мин назад';
+  if(d<86400) return Math.round(d/3600)+' ч назад'; return new Date(ts).toLocaleDateString('ru-RU');
+}
+function hm(ts){ return new Date(ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); }
+function size(b){ return b<1024?b+' Б':b<1048576?(b/1024).toFixed(0)+' КБ':(b/1048576).toFixed(1)+' МБ'; }
+function stIcon(m){
+  if(!m.out) return '';
+  const g = m.of ? ` ${m.acks}/${m.of}` : '';
+  if(m.st==='dlv') return `<span class="st dlv" title="Доставлено">✓✓ доставлено</span>`;
+  if(m.st==='cancel') return `<span class="st c1" title="Отправка отменена">✕ отменено</span>`;
+  if(m.st==='sent') return `<span class="st sent" title="Отправлено">✓ отправлено${g}</span>`;
+  return `<span class="st queue" title="В очереди на отправку">🕓 в очереди</span>`;
+}
+function person(id){ return (S?.people||[]).find(p=>p.id===id); }
+function toast(t){ const d=document.createElement('div'); d.className='toast'; d.textContent=t; document.body.appendChild(d); setTimeout(()=>d.remove(),2600); }
+function show(id){ for(const s of ['setup','login','perm','starting','main','chat','db']) $(s).classList.toggle('hidden', s!==id); }
+
+// ===== опрос ядра =====
+async function poll(){
+  let txt; try{ txt = await api.state(rev); }catch(e){ return; }
+  if(!txt) return;                       // ничего не изменилось
+  const st = JSON.parse(txt);
+  if(st.auth){ onAuth(st.accounts); rev = 0; return; }
+  authScreen = null;
+  if(st.noperm){ show('perm'); rev=0; return; }
+  if(st.starting){ show('starting'); rev=0; return; }
+  S = st; rev = st.rev;
+  if(S.needProfile){ if($('setup').classList.contains('hidden')) showSetup('profile'); return; }
+  if(dbOpen){ if($('db').classList.contains('hidden')) show('db'); await renderDb(); return; }
+  if(chatId){ if($('chat').classList.contains('hidden')) show('chat'); await renderChat(); }
+  else { if($('main').classList.contains('hidden')) show('main'); }
+  renderMain();
+}
+loadPalette(); native2('setTheme', document.documentElement.dataset.theme === 'dark');
+setInterval(poll, 700); poll();
+
+// ===== основной экран =====
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+function setTab(t){
+  tab = t; picking = null;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab===t));
+  for(const x of ['Chats','People','Net','Me']) $('tab'+x).classList.toggle('hidden', x!==t);
+  $('title').textContent = {Chats:'Чаты',People:'Справочник',Net:'Карта сети',Me:'Профиль'}[t];
+  renderMain();
+}
+function renderMain(){
+  if(!S) return;
+  const unread = S.chats.reduce((a,c)=>a+c.unread,0);
+  $('unread').textContent = unread; $('unread').classList.toggle('hidden', !unread);
+  const hi = $('hdrInfo');
+  if(S.eco.on){ hi.className='pill eco'; hi.textContent='🔋 энергосбережение'; }
+  else if(S.nearest){ hi.className='pill ok'; hi.textContent='ближайший · '+ms(S.nearest.rtt); }
+  else { hi.className='pill'; hi.textContent='ищем соседей…'; }
+  $('fab').classList.toggle('hidden', tab!=='People' || !!picking);
+  if(tab==='Chats') renderChats();
+  if(tab==='People') renderPeople();
+  if(tab==='Net') renderNet();
+  if(tab==='Me') renderMe();
+  if(sheetFn) sheetFn();
+}
+
+function renderChats(){
+  if(!S.chats.length){
+    $('tabChats').innerHTML = `<div class="empty"><b>Чатов пока нет</b>Откройте «Люди», найдите коллегу по ФИО или должности и напишите ему — даже если он сейчас не в сети, сообщение дойдёт, когда он появится.</div>`;
+    return;
+  }
+  $('tabChats').innerHTML = S.chats.map(c => {
+    const l = c.last; let sub = '';
+    if(l){ sub = (l.out ? '' : l.from ? esc(l.from.split(' ')[0])+': ' : '') + esc(l.text); }
+    const top = c.group ? `<div class="ping ${c.online?'c3':'c0'}">● ${c.onlineCount} в сети · ${c.members} участн.</div>` : pingLine({online:c.online,q:c.q,rtt:c.rtt,hops:c.hops});
+    const st = l && l.out ? `<span class="st ${l.st}">${l.st==='dlv'?'✓✓':l.st==='sent'?'✓':l.st==='cancel'?'✕':'🕓'}</span>` : '';
+    return `<button class="row" onclick="openChat('${c.id}')">
+      <div class="av ${c.group?'grp':''}" style="background:${color(c.id)}">${c.group?'👥':avInner(c.id,c.name,c.ava)}${c.group?'':`<span class="led q${c.q}"></span>`}</div>
+      <div class="body">${top}<div class="name">${esc(c.name)}</div><div class="sub">${st} ${sub||'<span class="muted">нет сообщений</span>'}</div></div>
+      <div class="meta">${l?hm(l.ts):''}${c.unread?`<span class="badge">${c.unread}</span>`:''}</div></button>`;
+  }).join('');
+}
+
+// ----- справочник сотрудников -----
+function renderPeople(){
+  const el = $('tabPeople');
+  if(!el.querySelector('.search')){
+    el.innerHTML = `<div class="search"><span class="muted">⌕</span><input id="q" placeholder="ФИО, должность или подразделение" autocomplete="off"></div>
+      <div class="chips"><button class="chip on" data-f="all">Все</button><button class="chip" data-f="online">В сети</button></div>
+      <div id="pickBar"></div><div id="plist"></div>`;
+    $('q').oninput = e => { query = e.target.value; renderPeople(); };
+    el.querySelectorAll('.chip').forEach(b => b.onclick = () => { peopleFilter=b.dataset.f; el.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b)); renderPeople(); });
+  }
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  let list = S.people.filter(p => p.fio && (peopleFilter==='all' || p.online));
+  if(words.length) list = list.filter(p => { const h=(p.fio+' '+p.pos+' '+p.dept).toLowerCase(); return words.every(w=>h.includes(w)); });
+  list.sort((a,b) => (b.online-a.online) || a.fio.localeCompare(b.fio,'ru'));
+  const pb = $('pickBar');
+  if(picking && $('gname')){ $('gcount').textContent = picking.sel.size; }
+  else if(picking){
+    pb.innerHTML = `<div class="card" style="padding:12px 14px"><label class="field" style="margin-bottom:8px"><span>Новая группа · выбрано: <b id="gcount">${picking.sel.size}</b></span>
+      <input id="gname" placeholder="Название, например «Ремонт линии 3»" maxlength="80" value="${esc(picking.name)}"></label>
+      <div style="display:flex;gap:8px"><button class="btn" onclick="createGroup()">Создать</button><button class="btn ghost" onclick="picking=null;renderMain()">Отмена</button></div></div>`;
+    $('gname').oninput = e => picking.name = e.target.value;
+  } else pb.innerHTML = '';
+  $('plist').innerHTML = list.length ? list.map(p => {
+    const sel = picking && picking.sel.has(p.id);
+    const right = picking ? `<span class="check ${sel?'on':''}">${sel?'✓':''}</span>`
+      : p.online ? `<span class="hop">${p.hops===1?'рядом':p.hops+' хопа'}</span>` : `<span class="small muted">${ago(p.seen)}</span>`;
+    return `<button class="row" onclick="${picking?`togglePick('${p.id}')`:`openChat('${p.id}')`}">
+      <div class="av" style="background:${color(p.id)}">${avInner(p.id,p.fio,p.ava)}<span class="led q${p.q}"></span></div>
+      <div class="body">${pingLine(p)}<div class="name">${esc(p.fio)}</div><div class="sub">${esc([p.pos,p.dept].filter(Boolean).join(' · ')||'—')}</div></div>
+      <div class="meta">${right}</div></button>`;
+  }).join('') : `<div class="empty"><b>${words.length?'Никого не нашли':'Справочник пуст'}</b>${words.length?'Попробуйте другую часть ФИО или должности.':'Сотрудники появятся здесь, как только устройства окажутся в одной сети. Справочник передаётся между телефонами, поэтому со временем в нём будут и те, кто сейчас не в сети.'}</div>`;
+}
+function startGroup(){ picking = {sel:new Set(), name:''}; renderMain(); }
+function togglePick(id){ picking.sel.has(id) ? picking.sel.delete(id) : picking.sel.add(id); renderPeople(); }
+async function createGroup(){
+  const r = await api.act({a:'group', name:picking.name, members:[...picking.sel]});
+  if(!r.ok) return toast(r.error);
+  picking = null; openChat(r.result);
+}
+
+// ----- карта сети -----
+function renderNet(){
+  const nodes = S.map.nodes, edges = S.map.edges, W = 360;
+  const maxHop = Math.max(1, ...nodes.map(n=>n.hops));
+  const step = maxHop>2 ? 52 : 70, H = Math.max(260, 2*(maxHop*step+44)), cx = W/2, cy = H/2;
+  // радиальное дерево: каждому узлу - сектор окружности, дети (кто доступен через него) - внутри сектора
+  const byId = {}, kids = {};
+  nodes.forEach(n => { byId[n.id] = n; kids[n.id] = []; });
+  const meId = nodes.find(n=>n.me).id;
+  // родитель - соединённый с узлом сосед на хоп ближе (по связям из пакетов присутствия)
+  const adj = {}; edges.forEach(e => { (adj[e.a]=adj[e.a]||[]).push(e.b); (adj[e.b]=adj[e.b]||[]).push(e.a); });
+  const parent = {};
+  [...nodes].sort((x,y)=>x.hops-y.hops).forEach(n => { if(n.me) return;
+    let p = n.hops===1 ? meId : null;
+    if(!p){ const c = (adj[n.id]||[]).filter(id => byId[id] && byId[id].hops===n.hops-1);
+      p = c.find(id => { let q=id; while(parent[q] && parent[q]!==meId) q=parent[q]; return q===n.viaId; }) || c[0]; }
+    if(!p || !byId[p]) p = byId[n.viaId] ? n.viaId : meId;
+    parent[n.id] = p; kids[p].push(n.id); });
+  const leaves = id => kids[id].length ? kids[id].reduce((a,k)=>a+leaves(k),0) : 1;
+  const pos = {[meId]:[cx,cy]};
+  (function place(id, a0, a1){
+    const total = kids[id].reduce((a,k)=>a+leaves(k),0); let a = a0;
+    kids[id].sort((x,y)=>byId[x].name.localeCompare(byId[y].name,'ru')).forEach(k => {
+      const span = (a1-a0)*leaves(k)/total, r = byId[k].hops*step;
+      // цепочка (у родителя один потомок) - зигзагом, чтобы подписи не ложились на линии
+      const bend = kids[id].length===1 && id!==meId ? (byId[k].hops%2 ? 0.42 : -0.42) : 0;
+      const mid = a + span/2 + Math.max(-span/2, Math.min(span/2, bend));
+      pos[k] = [cx + r*Math.cos(mid), cy + r*Math.sin(mid)];
+      place(k, a, a+span); a += span; });
+  })(meId, -Math.PI/2 - Math.PI/Math.max(2,leaves(meId)), 1.5*Math.PI - Math.PI/Math.max(2,leaves(meId)));
+  const qc = q => `var(--q${q>=0&&q<=3?q:0})`;
+  let svg = '';
+  for(let h=1; h<=maxHop; h++) svg += `<circle cx="${cx}" cy="${cy}" r="${h*step}" fill="none" style="stroke:var(--line)" stroke-dasharray="3 5"/>`;
+  edges.forEach(e => { const a=pos[e.a], b=pos[e.b]; if(!a||!b) return;
+    svg += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" style="stroke:${qc(e.q)}" stroke-width="2" opacity=".75"/>`;
+    if(e.rtt>=0){ const dx=b[0]-a[0], dy=b[1]-a[1], L=Math.hypot(dx,dy)||1;      // подпись сбоку от линии
+      svg += `<text x="${(a[0]+b[0])/2+dy/L*14}" y="${(a[1]+b[1])/2-dx/L*14+3}" text-anchor="middle" style="fill:var(--muted);font-size:9.5px">${e.rtt} мс</text>`; } });
+  nodes.forEach(n => { const [x,y]=pos[n.id]; const w = n.name.split(' '); const nm = n.me ? 'Вы' : w[0]+(w[1]?' '+w[1][0]+'.':'');
+    svg += `<circle cx="${x}" cy="${y}" r="${n.me?15:12}" style="fill:${n.me?'var(--lav)':'var(--panel2)'};stroke:${n.me?'var(--lav)':qc(n.q)}" stroke-width="2.5" ${n.relay===false?'stroke-dasharray="3 3"':''}/>`;
+    svg += `<text x="${x}" y="${y+4}" text-anchor="middle" style="fill:${n.me?'var(--on-accent)':'var(--text)'};font-weight:650">${n.me?'Я':esc(initials(n.name))}</text>`;
+    if(!n.me) svg += `<text x="${Math.min(W-44,Math.max(44,x))}" y="${y < cy-1 ? y-19 : y+27}" text-anchor="middle">${esc(nm)}${n.eco?' 🔋':''}</text>`; });
+  const others = nodes.filter(n=>!n.me);
+  $('tabNet').innerHTML = `<div class="card" style="padding:8px">
+      <svg id="mapsvg" viewBox="0 0 ${W} ${H}">${svg}</svg>
+      <div class="legend" style="padding:0 8px 6px"><span><i class="led q3"></i>отлично</span><span><i class="led q2"></i>средне</span><span><i class="led q1"></i>плохо</span><span>◌ пунктир — не ретранслирует</span><span>кольца — число хопов</span></div></div>
+    <div class="card"><h3>Этот телефон</h3>
+      <div class="kv"><span>Ретранслятор</span><span>${S.relay.on?'включён':'выключен (энергосбережение)'}</span></div>
+      <div class="kv"><span>Переслано чужих пакетов</span><span>${S.relay.relayed}</span></div>
+      <div class="kv"><span>В очереди ретранслятора</span><span>${S.relay.queued}</span></div>
+      <div class="kv"><span>Ближайший сосед</span><span>${S.nearest?esc(S.nearest.name)+' · '+ms(S.nearest.rtt):'нет'}</span></div>
+      <div class="kv"><span>Адрес</span><span>${esc(S.ip)}:${S.port}</span></div></div>
+    <div class="card" style="padding:6px 0"><h3 style="padding:8px 16px 0">Доступны сейчас · ${others.length}</h3>
+      ${others.length ? others.map(n => `<button class="row" onclick="openChat('${n.id}')"><span class="led q${n.q}"></span>
+        <div class="body"><div class="name">${esc(n.name)}</div><div class="sub">${n.hops===1?'напрямую':n.hops+' хопа, через '+esc(n.via)} · ${ms(n.rtt)} · потери ${n.loss}%</div>
+        <div class="sub"><span class="c${n.q}">${QTXT[n.q]}</span> · ${n.relay?'ретранслятор':'не ретранслирует'}${n.bat>=0?' · 🔋'+n.bat+'%':''}</div></div></button>`).join('')
+      : '<div class="empty" style="padding:20px">Пока никого. Устройства должны быть в одной Wi-Fi сети (или подключитесь по IP в «Профиле»).</div>'}</div>`;
+}
+
+// ----- профиль и настройки -----
+function renderMe(){
+  if(editing($('tabMe'))) return;   // не мешаем вводу в полях (нажатые кнопки перерисовке не мешают)
+  const me = S.me, e = S.eco;
+  const perms = A && A.perms ? JSON.parse(A.perms()) : null;
+  const acct = A && A.account ? JSON.parse(A.account()) : null;
+  $('tabMe').innerHTML = `<div class="row" style="padding:6px 16px 14px"><button class="av" onclick="avatarMenu()" aria-label="Фото профиля" style="background:${color(me.id)};width:64px;height:64px;font-size:21px">${avInner(me.id,me.fio,me.ava)}<span class="cam">📷</span></button>
+      <div class="body"><div class="name" style="font-size:18px">${esc(me.fio)}</div><div class="sub">${esc([me.pos,me.dept].filter(Boolean).join(' · '))}</div></div></div>
+    <div class="card"><h3>Профиль</h3><form id="meForm">
+      <label class="field"><span>ФИО</span><input name="fio" value="${esc(me.fio)}" maxlength="80"></label>
+      <label class="field"><span>Должность</span><input name="pos" value="${esc(me.pos)}" maxlength="80"></label>
+      <label class="field"><span>Подразделение</span><input name="dept" value="${esc(me.dept)}" maxlength="80"></label>
+      <label class="field"><span>Телефон</span><input name="phone" type="tel" data-phone value="${esc(fmtPhone(me.phone)||me.phone)}" placeholder="+7 (000) 000-00-00"></label>
+      <button class="btn">Сохранить</button></form></div>
+    <div class="card"><h3>Оформление</h3>
+      <div class="seg">${[['dark','Тёмная'],['light','Светлая'],['system','Как в системе']].map(([m,t])=>`<button class="${THEME===m?'on':''}" onclick="setTheme('${m}',this)">${t}</button>`).join('')}</div>
+      <div class="note">Тёмная — Gruvbox, светлая — Solarized Light.</div></div>
+    <div class="card"><h3>Энергосбережение</h3>
+      <div class="seg">${[['auto','Авто'],['on','Включено'],['off','Выключено']].map(([m,t])=>`<button class="${e.mode===m?'on':''}" onclick="setEco('${m}',this)">${t}</button>`).join('')}</div>
+      <div class="kv" style="margin-top:10px"><span>Сейчас</span><span class="${e.on?'c2':'c3'}">${e.on?'экономим заряд':'обычный режим'}</span></div>
+      <div class="kv"><span>Заряд</span><span>${e.bat>=0?e.bat+'%':'—'}${e.charging?' · заряжается':''}${e.powerSave?' · системная экономия':''}</span></div>
+      <div class="note">В режиме энергосбережения телефон ищет соседей раз в минуту вместо 10 секунд, реже проверяет связь и не пересылает чужие сообщения — сеть строит маршруты в обход него. «Авто» включает режим при заряде ниже 20% (если не на зарядке) или при системной экономии батареи.</div></div>
+    <div class="card"><h3>Данные на телефоне</h3>
+      <div class="note" style="margin:0 0 10px">История переписки, справочник, очереди отправки и файлы хранятся только на этом телефоне. Здесь их можно посмотреть, исправить и очистить.</div>
+      <button class="btn ghost wide" onclick="openDb()">Управление данными →</button></div>
+    <div class="card"><h3>Подключение вручную</h3>
+      <div class="note" style="margin:0 0 10px">Если телефоны в разных сетях или поиск не находит соседа — укажите его IP (виден в «Сеть → Адрес»). Адрес запомнится, связь будет восстанавливаться автоматически.</div>
+      <form id="connForm" style="display:flex;gap:8px"><input style="flex:1;min-width:0;margin:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none" name="addr" placeholder="192.168.1.15" inputmode="decimal"><button class="btn">Связать</button></form>
+      ${S.manual.map(a=>`<div class="kv"><span>${esc(a)}</span><span><button class="muted" onclick="forget('${esc(a)}')">убрать</button></span></div>`).join('')}
+      <button class="btn ghost wide" style="margin-top:10px" onclick="api.act({a:'scan'});toast('Ищем соседей…')">Искать соседей сейчас</button></div>
+    ${perms?`<div class="card"><h3>Разрешения</h3>
+      <div class="kv"><span>Локальная сеть</span><span class="${perms.lan?'c3':'c1'}">${perms.lan?'разрешено':'нет'}</span></div>
+      <div class="kv"><span>Уведомления</span><span>${perms.notif?'<span class="c3">разрешены</span>':'<button class="c1" onclick="native(\'notifSettings\')">включить →</button>'}</span></div></div>`:''}
+    ${acct && acct.id ? `<div class="card"><h3>Аккаунт</h3>
+      <button class="btn ghost wide" onclick="passwordForm(${acct.password})">${acct.password ? 'Сменить пароль' : 'Задать пароль'}</button>
+      ${acct.password ? '' : '<div class="note">Без пароля войти в ваш аккаунт на этом телефоне может любой.</div>'}</div>` : ''}
+    <div style="display:flex;gap:8px;padding:0 16px 10px"><button class="btn ghost" style="flex:1" onclick="logout()">Выйти из аккаунта</button><button class="btn danger" style="flex:1" onclick="deleteAccount(${!!(acct && acct.password)})">Удалить аккаунт</button></div>
+    <div style="padding:4px 16px 24px"><button class="btn danger wide" onclick="ask('Выключить приложение?','Сообщения перестанут приниматься и пересылаться, пока вы снова не откроете приложение.','Выключить',true).then(ok=>ok&&native('quit'))">Выключить приложение</button>
+      <div class="note" style="text-align:center">Пока приложение не выключено, оно работает в фоне: принимает и пересылает сообщения при заблокированном экране.</div></div>`;
+  $('meForm').onsubmit = async ev => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target));
+    if(!phoneOk(f.phone)) return toast('Телефон введён не полностью: +7 (000) 000-00-00');
+    f.phone = fmtPhone(f.phone);
+    const r = await api.act({a:'profile', ...f}); toast(r.ok ? 'Сохранено' : r.error); document.activeElement.blur(); };
+  $('connForm').onsubmit = async ev => { ev.preventDefault(); const r=await api.act({a:'connect',addr:ev.target.addr.value}); toast(r.ok?'Подключаемся…':r.error); ev.target.reset(); document.activeElement.blur(); };
+}
+// переключатели: подсветка меняется сразу, не дожидаясь ядра
+function editing(box){ const el = document.activeElement;
+  return !!el && box.contains(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable); }
+function segPick(btn){ if(!btn) return; btn.blur();
+  for(const b of btn.parentNode.children) b.classList.toggle('on', b === btn); }
+async function setEco(m, btn){
+  segPick(btn);
+  if(S && S.eco) S.eco.mode = m;
+  await api.act({a:'eco',mode:m});
+  poll();                                   // «Сейчас: …» обновится сразу, а не через такт опроса
+}
+async function forget(a){ await api.act({a:'forget',addr:a}); }
+
+// ===== регистрация и вход =====
+let setupMode = 'register', authScreen = null, AUTH = [], authKey = '', loginSel = null;
+function showSetup(mode){
+  setupMode = mode; authScreen = 'setup';
+  const reg = mode === 'register' && !!(A && A.register);
+  $('passField').classList.toggle('hidden', !reg); $('pass2Field').classList.toggle('hidden', !reg);
+  $('toLogin').classList.toggle('hidden', !(mode === 'register' && AUTH.length));
+  $('setupTitle').textContent = reg ? 'Регистрация' : 'Ваш профиль';
+  $('setupBtn').textContent = reg ? 'Зарегистрироваться' : 'Продолжить';
+  $('setupErr').textContent = ''; show('setup');
+}
+function onAuth(list){
+  AUTH = list || [];
+  const key = JSON.stringify(AUTH);
+  if(authScreen === null) { if(AUTH.length) showLogin(); else showSetup('register'); }
+  else if(authScreen === 'login' && key !== authKey) renderLogin();
+  authKey = key;
+}
+function showLogin(){ authScreen = 'login'; loginSel = null; renderLogin(); show('login'); }
+function renderLogin(){
+  $('accList').innerHTML = AUTH.map(a => `<div class="card" style="margin:0 0 10px;padding:6px 0">
+    <button class="row" onclick="pickAccount('${a.id}')"><div class="av" style="background:${color(a.id)}">${avInner(a.id,a.fio,a.ava,true)}</div>
+      <div class="body"><div class="name">${esc(a.fio)}</div><div class="sub">${esc(a.pos||'')}${a.password?'':' · без пароля'}</div></div><span class="act">войти</span></button>
+    ${loginSel===a.id && a.password ? `<form class="loginForm" style="display:flex;gap:8px;padding:2px 16px 10px" onsubmit="event.preventDefault();doLogin('${a.id}',this.pass.value)">
+      <input name="pass" type="password" placeholder="Пароль" autocomplete="current-password" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none">
+      <button class="btn">Войти</button></form><div class="err" id="loginErr" style="padding:0 16px"></div>` : ''}</div>`).join('')
+    || '<div class="empty">На этом телефоне нет аккаунтов</div>';
+  const inp = document.querySelector('.loginForm input'); if(inp) inp.focus();
+}
+function pickAccount(id){
+  const a = AUTH.find(x => x.id === id); if(!a) return;
+  if(!a.password) return doLogin(id, '');        // аккаунт без пароля (перенесён из прежней версии)
+  loginSel = id; renderLogin();
+}
+async function doLogin(id, pass){
+  const r = JSON.parse(A.login(id, pass));
+  if(!r.ok){ const e = $('loginErr'); if(e) e.textContent = r.error; return; }
+  authScreen = null; rev = 0; poll();
+}
+$('setupForm').onsubmit = async ev => {
+  ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target));
+  const err = t => $('setupErr').textContent = t;
+  if(!f.fio.trim() || !f.pos.trim()) return err('Заполните ФИО и должность');
+  if(!phoneOk(f.phone)) return err('Телефон введён не полностью: +7 (000) 000-00-00');
+  f.phone = fmtPhone(f.phone);
+  let r;
+  if(setupMode === 'register' && A && A.register){
+    if((f.pass||'').length < 4) return err('Пароль — не короче 4 символов');
+    if(f.pass !== f.pass2) return err('Пароли не совпадают');
+    r = JSON.parse(A.register(JSON.stringify({fio:f.fio, pos:f.pos, dept:f.dept, phone:f.phone, pass:f.pass})));
+  } else {
+    r = await api.act({a:'profile', fio:f.fio, pos:f.pos, dept:f.dept, phone:f.phone});
+  }
+  if(!r.ok) return err(r.error || 'Не удалось сохранить');
+  ev.target.reset(); authScreen = null; rev = 0; poll();
+};
+
+// ===== маска телефона: +7 (000) 000-00-00 =====
+function phoneDigits(v){
+  v = String(v || ''); let d = v.replace(/\D/g, '');
+  if(v.trim().startsWith('+7')) d = d.slice(1);                     // «7» из префикса
+  if(d.length >= 11 && /^[78]/.test(d)) d = d.slice(1);             // вставили 8 900… или 7 900…
+  return d.slice(0, 10);
+}
+function fmtPhone(v){
+  const d = phoneDigits(v); if(!d) return '';
+  let s = '+7 (' + d.slice(0, 3); if(d.length >= 3) s += ')';
+  if(d.length > 3) s += ' ' + d.slice(3, 6); if(d.length > 6) s += '-' + d.slice(6, 8); if(d.length > 8) s += '-' + d.slice(8, 10);
+  return s;
+}
+function phoneOk(v){ return !v || !phoneDigits(v) || phoneDigits(v).length === 10; }
+const isPhone = t => t && t.matches && t.matches('input[data-phone]');
+document.addEventListener('focusin', e => { const t = e.target; if(!isPhone(t)) return;
+  t.dataset.d = phoneDigits(t.value); if(!t.value) t.value = '+7 (';
+  setTimeout(() => t.setSelectionRange(t.value.length, t.value.length), 0); });   // ввод - всегда с конца
+document.addEventListener('focusout', e => { const t = e.target; if(isPhone(t) && !phoneDigits(t.value)) t.value = ''; });
+document.addEventListener('input', e => { const t = e.target; if(!isPhone(t)) return;
+  let d = phoneDigits(t.value);
+  if(e.inputType && e.inputType.startsWith('delete') && d === (t.dataset.d || '')) d = d.slice(0, -1);   // стёрли скобку/дефис - стираем цифру
+  t.dataset.d = d; t.value = d ? fmtPhone('+7' + d) : '+7 (';
+  t.setSelectionRange(t.value.length, t.value.length); });
+
+// ===== тема =====
+function applyTheme(){
+  const dark = THEME === 'dark' || (THEME === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  loadPalette(); native2('setTheme', dark);
+  lastMsgKey = ''; if(S){ renderMain(); if(chatId) renderChat(true); if(dbOpen) renderDb(); } else rev = 0;
+  if(authScreen === 'login') renderLogin();
+}
+function setTheme(t, btn){
+  segPick(btn); THEME = t;
+  try { localStorage.setItem('theme', t); } catch(e) {}
+  requestAnimationFrame(applyTheme);        // сначала отрисовать нажатие, потом перекрашивать
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if(THEME === 'system') applyTheme(); });
+
+// ===== чат =====
+let lastMsgKey = '';
+async function openChat(id){
+  const r = await api.act({a:'dm', id}).catch(()=>null);
+  chatId = id; lastMsgKey = '';
+  await api.act({a:'open', chat:id});
+  native2('setBack', true);
+  show('chat'); await renderChat(true);
+}
+function native2(n, ...a){ if(A && A[n]) A[n](...a); }
+async function goBack(){
+  if(dlgDone){ dlgDone(false); return; }
+  if(!$('sheet').classList.contains('hidden')){ closeSheet(); return; }
+  if(dbOpen){ dbOpen = false; native2('setBack', false); show('main'); rev = 0; poll(); return; }
+  if(chatId){ chatId = null; await api.act({a:'open', chat:null}); native2('setBack', false); show('main'); rev = 0; poll(); }
+}
+window.goBack = goBack; window.openChat = openChat;
+
+async function renderChat(force){
+  if(!chatId) return;
+  const C = JSON.parse(await api.messages(chatId));
+  if(C.missing){ chatId=null; show('main'); return; }
+  $('chatName').textContent = C.name;
+  let q = 0, sub = '';
+  if(C.group){
+    const on = C.members.filter(m=>m.online && !m.me).length;
+    q = on ? 3 : 0; sub = `${C.members.length} участников · ${on} в сети`;
+  } else {
+    const p = C.person; q = p.q;
+    sub = p.online ? [p.pos, p.hops===1?'напрямую':p.hops+' хопа', ms(p.rtt), QTXT[p.q]].filter(Boolean).join(' · ')
+                   : (p.pos?p.pos+' · ':'') + 'не в сети, был(а) ' + ago(p.seen) + ' — сообщения встанут в очередь';
+  }
+  $('chatLed').className = 'led big q'+q; $('chatLed').title = QTXT[q];
+  $('chatSub').textContent = sub;
+  if(sheetFn) sheetFn(C);
+  const key = JSON.stringify(C.msgs);
+  if(key === lastMsgKey && !force) return;
+  lastMsgKey = key;
+  const sc = $('msgScroll'), atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+  let html = '', day = '';
+  for(const m of C.msgs){
+    const d = new Date(m.ts).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+    if(d !== day){ day = d; html += `<div class="day">${d}</div>`; }
+    if(m.sys){ html += `<div class="sys">${esc(m.text)}</div>`; continue; }
+    const who = C.group && !m.out ? `<div class="who" style="color:${color(m.from)}">${esc(m.name)}</div>` : '';
+    curMsgs[m.mid] = m;
+    html += `<div class="b ${m.out?'out':''}" onclick="if(!event.target.closest('button,img'))msgMenu('${m.mid}')">${who}${m.file?fileHtml(m.file,m.out):''}${m.text?esc(m.text):''}<div class="t">${hm(m.ts)} ${stIcon(m)}</div></div>`;
+  }
+  $('msgs').innerHTML = html || `<div class="empty">Напишите первое сообщение${C.group?'':' — если собеседник не в сети, оно встанет в очередь и уйдёт само'}.</div>`;
+  if(atEnd || force) sc.scrollTop = sc.scrollHeight;
+}
+function fileHtml(f, out){
+  if(f.state==='deleted') return `<div class="file"><div class="fic">🗑</div><div class="body"><div class="name" style="font-size:14px">${esc(f.name)}</div><div class="small muted">файл удалён с телефона</div></div></div>`;
+  const url = (A ? 'https://p2p.local' : '') + '/f/' + f.fid;
+  if(f.img && f.state==='done') return `<img class="img" src="${url}" onclick="native('openFile','${f.fid}')" alt="${esc(f.name)}">${A&&!out?`<div class="facts"><button onclick="native('saveFile','${f.fid}')">Сохранить</button></div>`:''}`;
+  const pct = f.size ? Math.floor(100*f.got/f.size) : 100;
+  const st = {done:size(f.size), loading:`загрузка ${pct}% · ${size(f.got)} из ${size(f.size)}`, verify:'проверка целостности…',
+    wait:`${pct}% · ждём связи с отправителем, докачается само`, failed:'не удалось получить'}[f.state] || '';
+  const acts = f.state==='done' ? `<div class="facts"><button onclick="native('openFile','${f.fid}')">Открыть</button>${out?'':`<button onclick="native('saveFile','${f.fid}')">Сохранить</button>`}</div>`
+    : f.state==='failed' ? `<div class="facts"><button onclick="api.act({a:'retry',fid:'${f.fid}'})">Повторить</button></div>` : '';
+  return `<div class="file"><div class="fic">${f.img?'🖼':'📄'}</div><div class="body"><div class="name" style="font-size:14px">${esc(f.name)}</div>
+    <div class="small muted">${st}</div>${f.state!=='done'&&f.state!=='failed'?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}${acts}</div></div>`;
+}
+$('composeForm').onsubmit = async ev => {
+  ev.preventDefault(); const t = $('text'); const text = t.value.trim(); if(!text || !chatId) return;
+  t.value = ''; autosize();
+  const r = await api.act({a:'send', chat:chatId, text}); if(!r.ok) toast(r.error);
+  await renderChat(true);
+};
+$('text').addEventListener('keydown', e => { if(e.key==='Enter' && !e.shiftKey && !A){ e.preventDefault(); $('composeForm').requestSubmit(); } });
+function autosize(){ const t=$('text'); t.style.height='auto'; t.style.height=Math.min(120,t.scrollHeight)+'px'; }
+$('text').addEventListener('input', autosize);
+$('btnPhoto').onclick = () => native('takePhoto', chatId);
+$('btnFile').onclick = () => native('pickFile', chatId);
+
+// карточка собеседника / участники группы
+function showInfo(){
+  sheetFn = C => {
+    if(!C) return;
+    let h;
+    if(C.group) h = `<h2>${esc(C.name)}</h2>` + C.members.map(p => `<div class="row"><div class="av" style="background:${color(p.id)};width:40px;height:40px">${avInner(p.id,p.fio,p.ava)}<span class="led q${p.q}"></span></div>
+        <div class="body">${p.me?'<div class="ping c3">● это вы</div>':pingLine(p)}<div class="name">${esc(p.fio)}</div><div class="sub">${esc(p.pos||'')}</div></div></div>`).join('');
+    else { const p = C.person;
+      h = `<div class="row"><div class="av" style="background:${color(p.id)};width:56px;height:56px;font-size:19px">${avInner(p.id,p.fio,p.ava)}<span class="led q${p.q}"></span></div>
+        <div class="body">${pingLine(p)}<div class="name" style="font-size:18px">${esc(p.fio)}</div><div class="sub">${esc(p.pos||'')}</div></div></div>
+        <div class="card" style="margin-top:6px">
+        <div class="kv"><span>Подразделение</span><span>${esc(p.dept||'—')}</span></div>
+        <div class="kv"><span>Телефон</span><span>${esc(p.phone||'—')}</span></div>
+        <div class="kv"><span>Связь</span><span class="c${p.q}">${QTXT[p.q]}</span></div>
+        ${p.online?`<div class="kv"><span>Пинг · потери</span><span>${ms(p.rtt)} · ${p.loss}%</span></div>
+        <div class="kv"><span>Маршрут</span><span>${p.hops===1?'напрямую':p.hops+' хопа, через '+esc(p.via)}</span></div>
+        <div class="kv"><span>Роль</span><span>${p.relay?'ретранслятор':'не ретранслирует'}${p.bat>=0?' · 🔋'+p.bat+'%':''}</span></div>`
+        :`<div class="kv"><span>Был(а) в сети</span><span>${ago(p.seen)}</span></div>`}
+        <div class="kv"><span>Устройство</span><span>${esc(p.dev||'—')}</span></div></div>`; }
+    $('sheetBody').innerHTML = h;
+  };
+  $('sheet').classList.remove('hidden'); renderChat(true);
+}
+function closeSheet(){ sheetFn = null; $('sheet').classList.add('hidden'); }
+// ===== фото профиля, пароль, выход и удаление аккаунта =====
+function avatarMenu(){
+  openSheet(`<h2>Фото профиля</h2><div class="menu">
+    <button onclick="closeSheet();native('pickAvatar','camera')">📷 Сделать фото</button>
+    <button onclick="closeSheet();native('pickAvatar','gallery')">🖼 Выбрать из галереи</button>
+    ${S.me.ava ? `<button class="red" onclick="closeSheet();run({a:'avatar_del'},'Фото удалено')">Удалить фото</button>` : ''}</div>
+    <div class="note" style="margin:4px 18px 0">Фото обрезается до квадрата и уменьшается — коллеги увидят его в справочнике и чатах.</div>`);
+}
+function passwordForm(has){
+  openSheet(`<h2>${has ? 'Сменить пароль' : 'Задать пароль'}</h2><form id="pwForm" style="padding:0 16px">
+    ${has ? '<label class="field"><span>Текущий пароль</span><input name="old" type="password" autocomplete="current-password"></label>' : ''}
+    <label class="field"><span>Новый пароль (не короче 4 символов)</span><input name="pass" type="password" autocomplete="new-password"></label>
+    <label class="field"><span>Повторите</span><input name="pass2" type="password" autocomplete="new-password"></label>
+    <div class="err" id="pwErr"></div><button class="btn">Сохранить</button></form>`);
+  $('pwForm').onsubmit = ev => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target));
+    if(f.pass !== f.pass2){ $('pwErr').textContent = 'Пароли не совпадают'; return; }
+    const r = JSON.parse(A.setPassword(f.old || '', f.pass));
+    if(!r.ok){ $('pwErr').textContent = r.error; return; }
+    closeSheet(); toast('Пароль сохранён'); rev = 0; renderMe(); };
+}
+function afterSignOut(){ chatId = null; dbOpen = false; picking = null; S = null; native2('setBack', false); authScreen = null; rev = 0; setTab('Chats'); poll(); }
+async function logout(){
+  if(!(A && A.logout)) return toast('Доступно в приложении на телефоне');
+  if(!(await ask('Выйти из аккаунта?', 'Переписка, справочник и файлы останутся на телефоне — вернуться можно по паролю.\nПока никто не вошёл, телефон не принимает и не пересылает сообщения.', 'Выйти', false))) return;
+  A.logout(); afterSignOut();
+}
+async function deleteAccount(hasPass){
+  if(!(A && A.deleteAccount)) return toast('Доступно в приложении на телефоне');
+  const r = await ask('Удалить аккаунт?', 'Будут удалены ваш профиль, переписка, справочник и файлы на этом телефоне. Коллеги получат уведомление и уберут вас из справочника. Отменить это нельзя.'
+    + (hasPass ? '\n\nДля подтверждения введите пароль.' : ''), 'Удалить навсегда', true, hasPass);
+  if(!r) return;
+  const res = JSON.parse(A.deleteAccount(hasPass ? r.pass : ''));
+  if(!res.ok) return toast(res.error || 'Не удалось удалить');
+  toast('Аккаунт удалён'); afterSignOut();
+}
+function openSheet(html){ sheetFn = null; $('sheetBody').innerHTML = html; $('sheet').classList.remove('hidden'); }
+
+// ===== подтверждение (своё окно вместо системного confirm) =====
+let dlgDone = null;
+function ask(title, text, ok, danger, withPass){
+  return new Promise(res => {
+    $('dlgT').textContent = title; $('dlgP').textContent = text;
+    const inp = $('dlgIn'); inp.value = ''; inp.classList.toggle('hidden', !withPass); if(withPass) setTimeout(() => inp.focus(), 50);
+    const b = $('dlgOk'); b.textContent = ok; b.className = 'btn' + (danger ? ' red' : '');
+    $('dlg').classList.remove('hidden');
+    dlgDone = v => { $('dlg').classList.add('hidden'); dlgDone = null; res(v); };
+    b.onclick = () => dlgDone(withPass ? {pass: inp.value} : true); $('dlgNo').onclick = () => dlgDone(false);
+  });
+}
+async function run(o, okText){
+  const r = await api.act(o); toast(r.ok ? okText : r.error); rev = 0;
+  if(dbOpen) await renderDb(); else if(chatId) await renderChat(true);
+  return r.ok;
+}
+
+// ===== действия с сообщением =====
+let curMsgs = {};
+function msgMenu(mid){
+  const m = curMsgs[mid]; if(!m) return;
+  let h = '<div class="menu">';
+  if(m.out && (m.st==='queue' || m.st==='sent')) h += `<button onclick="closeSheet();run({a:'send_cancel',mid:'${mid}'},'Отправка отменена')">✕ Отменить отправку</button>`;
+  if(m.file && m.file.state==='done') h += `<button onclick="closeSheet();delFile('${m.file.fid}')">🗑 Удалить файл с телефона</button>`;
+  h += `<button class="red" onclick="closeSheet();delMsg('${mid}')">Удалить сообщение у себя</button></div>`;
+  openSheet(h);
+}
+async function delMsg(mid){
+  if(await ask('Удалить сообщение?', 'Оно удалится только на этом телефоне. У собеседника останется.', 'Удалить', true))
+    run({a:'msg_del', mid}, 'Сообщение удалено');
+}
+async function delFile(fid){
+  if(await ask('Удалить файл?', 'Файл удалится с этого телефона, сообщение останется с пометкой «файл удалён».', 'Удалить', true))
+    run({a:'file_del', fid}, 'Файл удалён');
+}
+
+// ===== управление данными =====
+let dbOpen = false, dbTab = 'over', DB = null, dbQuery = '';
+document.querySelectorAll('#dbTabs button').forEach(b => b.onclick = () => {
+  dbTab = b.dataset.t; document.querySelectorAll('#dbTabs button').forEach(x => x.classList.toggle('on', x===b));
+  $('dbBody').innerHTML = ''; $('dbBody').scrollTop = 0; renderDb();
+});
+async function openDb(){ dbOpen = true; native2('setBack', true); show('db'); await renderDb(); }
+async function renderDb(){
+  const r = await api.act({a:'db'}); if(!r.ok) return; DB = r.result;
+  const c = DB.counts, z = DB.sizes;
+  $('dbSub').textContent = `${size(z.total)} · ${c.messages} сообщ. · ${c.people} в справочнике`;
+  ({over:dbOver, people:dbPeople, chats:dbChats, queue:dbQueue, files:dbFiles})[dbTab]();
+}
+function dbOver(){
+  const c = DB.counts, z = DB.sizes;
+  $('dbBody').innerHTML = `<div class="card"><h3>Что хранится</h3>
+      <div class="kv"><span>Справочник</span><span>${c.people} записей · ${size(z.people)}</span></div>
+      <div class="kv"><span>Чаты и история</span><span>${c.chats} чатов · ${c.messages} сообщ. · ${size(z.chats)}</span></div>
+      <div class="kv"><span>Очередь отправки</span><span>${c.outbox}</span></div>
+      <div class="kv"><span>Очередь ретранслятора</span><span>${c.relayQ}</span></div>
+      <div class="kv"><span>Файлы</span><span>${DB.files.length} · ${size(z.files)}</span></div>
+      <div class="kv"><span>Настройки и служебное</span><span>${size(z.other)}</span></div>
+      <div class="kv"><span><b>Всего</b></span><span><b>${size(z.total)}</b></span></div></div>
+    <div class="card"><h3>Очистка</h3><div class="danger">
+      <button class="btn ghost" onclick="wipeAsk('chats_clear')">Очистить историю всех чатов</button>
+      <button class="btn ghost" onclick="wipeAsk('files_clear')">Удалить полученные файлы</button>
+      <button class="btn ghost" onclick="wipeAsk('people_clear')">Очистить справочник</button>
+      <button class="btn ghost" onclick="wipeAsk('outbox_clear')">Отменить все неотправленные</button>
+      <button class="btn danger" onclick="wipeAsk('wipe')">Удалить всё, кроме профиля</button>
+      <button class="btn danger" onclick="wipeAsk('reset')">Полный сброс приложения</button></div>
+      <div class="note">Очистка касается только этого телефона: у коллег переписка и файлы останутся.</div></div>`;
+}
+const WIPE = {
+  chats_clear: ['Очистить историю всех чатов?', 'Все сообщения и вложения во всех чатах будут удалены с телефона. Сами чаты останутся пустыми.', 'Очистить', {a:'chats_clear'}, 'История очищена'],
+  files_clear: ['Удалить полученные файлы?', 'Фото и файлы, присланные вам, будут удалены с телефона. В переписке останется пометка «файл удалён». Незавершённые загрузки будут отменены.', 'Удалить', {a:'files_clear', incomingOnly:true}, 'Файлы удалены'],
+  people_clear: ['Очистить справочник?', 'Все записи о сотрудниках будут удалены. Коллеги снова появятся, когда их устройства выйдут на связь.', 'Очистить', {a:'people_clear'}, 'Справочник очищен'],
+  outbox_clear: ['Отменить все неотправленные?', 'Сообщения из очереди отправки больше не будут отправляться и получат статус «отменено».', 'Отменить всё', {a:'outbox_clear'}, 'Очередь отправки очищена'],
+  wipe: ['Удалить всё, кроме профиля?', 'Будут удалены: все чаты и сообщения, справочник, очереди, все файлы и сохранённые IP-адреса.\nОстанется только ваш профиль. Отменить это нельзя.', 'Удалить всё', {a:'wipe', profile:false}, 'Данные удалены'],
+  reset: ['Полный сброс приложения?', 'Будут удалены все данные, включая ваш профиль. Приложение вернётся к первому запуску. Отменить это нельзя.', 'Сбросить', {a:'wipe', profile:true}, 'Приложение сброшено'],
+};
+async function wipeAsk(k){
+  const [t, x, ok, act, done] = WIPE[k];
+  if(!(await ask(t, x, ok, true))) return;
+  if(k === 'reset'){ dbOpen = false; chatId = null; native2('setBack', false); }
+  await run(act, done);
+  if(k === 'reset'){ rev = 0; poll(); }
+}
+function dbPeople(){
+  const el = $('dbBody');
+  if(!$('dbq')){
+    el.innerHTML = `<div class="search" style="margin-top:2px"><span class="muted">⌕</span><input id="dbq" placeholder="ФИО, должность или подразделение" autocomplete="off" value="${esc(dbQuery)}"></div>
+      <div class="note" style="margin:0 16px 8px">Нажмите на запись, чтобы исправить или удалить её. Правки видны только на этом телефоне.</div><div id="dblist"></div>`;
+    $('dbq').oninput = e => { dbQuery = e.target.value; dbPeople(); };
+  }
+  const words = dbQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = DB.people.filter(p => words.every(w => (p.fio+' '+p.pos+' '+p.dept+' '+p.phone).toLowerCase().includes(w)))
+    .sort((a,b) => a.fio.localeCompare(b.fio,'ru'));
+  $('dblist').innerHTML = list.length ? list.map(p => `<button class="row" onclick="editPerson('${p.id}')">
+      <div class="av" style="background:${color(p.id)};width:40px;height:40px;font-size:14px">${avInner(p.id,p.fio,p.ava)}<span class="led q${p.q}"></span></div>
+      <div class="body"><div class="name">${esc(p.fio)}</div><div class="sub">${esc([p.pos,p.dept,p.phone].filter(Boolean).join(' · ')||'—')}</div></div>
+      <span class="act">изменить</span></button>`).join('') : '<div class="empty">Записей нет</div>';
+}
+function editPerson(id){
+  const p = DB.people.find(x => x.id===id); if(!p) return;
+  openSheet(`<h2>Запись справочника</h2><form id="pform" style="padding:0 16px">
+    <label class="field"><span>ФИО</span><input name="fio" value="${esc(p.fio)}" maxlength="80"></label>
+    <label class="field"><span>Должность</span><input name="pos" value="${esc(p.pos)}" maxlength="80"></label>
+    <label class="field"><span>Подразделение</span><input name="dept" value="${esc(p.dept)}" maxlength="80"></label>
+    <label class="field"><span>Телефон</span><input name="phone" type="tel" data-phone value="${esc(fmtPhone(p.phone)||p.phone)}" placeholder="+7 (000) 000-00-00"></label>
+    <div class="note" style="margin:0 0 12px">Устройство: ${esc(p.dev||'—')}. Если сотрудник сам изменит свой профиль, его данные заменят ваши правки.</div>
+    <div style="display:flex;gap:8px"><button class="btn">Сохранить</button><button type="button" class="btn danger" onclick="delPerson('${id}')">Удалить</button></div></form>`);
+  $('pform').onsubmit = async ev => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target));
+    if(!phoneOk(f.phone)) return toast('Телефон введён не полностью: +7 (000) 000-00-00');
+    f.phone = fmtPhone(f.phone);
+    if(await run({a:'person_save', id, ...f}, 'Запись сохранена')) closeSheet(); };
+}
+async function delPerson(id){
+  closeSheet();
+  if(await ask('Удалить запись?', 'Сотрудник исчезнет из справочника на этом телефоне. Если его устройство выйдет на связь, запись появится снова. Переписка с ним сохранится.', 'Удалить', true))
+    run({a:'person_del', id}, 'Запись удалена');
+}
+function dbChats(){
+  $('dbBody').innerHTML = DB.chats.length ? DB.chats.sort((a,b)=>b.last-a.last).map(c => `<button class="row" onclick="chatMenu('${c.id}')">
+      <div class="av ${c.group?'grp':''}" style="background:${color(c.id)};width:40px;height:40px;font-size:14px">${c.group?'👥':avInner(c.id,c.name,c.ava)}</div>
+      <div class="body"><div class="name">${esc(c.name)}</div><div class="sub">${c.count} сообщ.${c.files?' · '+c.files+' файл.':''}${c.group?' · '+c.members+' участн.':''}</div></div>
+      <span class="act">действия</span></button>`).join('') : '<div class="empty">Чатов нет</div>';
+}
+function chatMenu(id){
+  const c = DB.chats.find(x => x.id===id); if(!c) return;
+  let h = `<h2>${esc(c.name)}</h2>`;
+  if(c.group) h += `<form id="rform" style="display:flex;gap:8px;padding:0 16px 8px"><input name="name" value="${esc(c.name)}" maxlength="80" style="flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none"><button class="btn">Переименовать</button></form>
+    <div class="note" style="margin:0 16px 6px">Новое название видно только у вас.</div>`;
+  h += `<div class="menu"><button onclick="closeSheet();dbOpen=false;openChat('${id}')">💬 Открыть чат</button>
+    <button onclick="closeSheet();chatWipe('${id}',false)">🧹 Очистить историю</button>
+    <button class="red" onclick="closeSheet();chatWipe('${id}',true)">Удалить чат</button></div>`;
+  openSheet(h);
+  if(c.group) $('rform').onsubmit = async ev => { ev.preventDefault();
+    if(await run({a:'chat_rename', chat:id, name:ev.target.name.value}, 'Переименовано')) closeSheet(); };
+}
+async function chatWipe(id, del){
+  const c = DB.chats.find(x => x.id===id);
+  const ok = await ask(del ? 'Удалить чат?' : 'Очистить историю?',
+    `${del?'Чат «'+c.name+'» исчезнет из списка':'Все сообщения чата «'+c.name+'» будут удалены'} вместе с вложениями и неотправленными сообщениями (${c.count} сообщ.). Только на этом телефоне.`,
+    del ? 'Удалить' : 'Очистить', true);
+  if(ok) run({a: del ? 'chat_del' : 'chat_clear', chat:id}, del ? 'Чат удалён' : 'История очищена');
+}
+function dbQueue(){
+  const ob = DB.outbox;
+  $('dbBody').innerHTML = `<div class="card" style="padding:6px 0"><h3 style="padding:8px 16px 0">Очередь отправки · ${ob.length}</h3>
+      <div class="note" style="margin:0 16px 8px">Сообщения, которые ещё не подтвердил адресат. Отправятся сами, когда до него появится маршрут.</div>
+      ${ob.length ? ob.map(e => `<div class="row"><div class="body"><div class="name" style="font-weight:500">${esc(e.text)}</div>
+        <div class="sub">кому: ${esc(e.dst)}${e.chat!==e.dst?' · '+esc(e.chat):''} · ${e.sent?'✓ отправлено, ждём подтверждения':'🕓 ждёт маршрута'}</div></div>
+        <button class="act red" onclick="run({a:'send_cancel',mid:'${e.mid}'},'Отправка отменена')">отменить</button></div>`).join('')
+        + `<div style="padding:8px 16px"><button class="btn danger wide" onclick="wipeAsk('outbox_clear')">Отменить все</button></div>`
+      : '<div class="empty" style="padding:16px">Очередь пуста — всё доставлено</div>'}</div>
+    <div class="card"><h3>Очередь ретранслятора</h3>
+      <div class="kv"><span>Чужих пакетов ждёт маршрута</span><span>${DB.counts.relayQ}</span></div>
+      <div class="note">Сообщения других людей, которые этот телефон взялся передать дальше. Хранятся до 24 часов. Если очистить, отправители повторят отправку сами.</div>
+      ${DB.counts.relayQ ? `<button class="btn ghost wide" style="margin-top:10px" onclick="run({a:'relayq_clear'},'Очередь ретранслятора очищена')">Очистить</button>` : ''}</div>`;
+}
+function dbFiles(){
+  const fs = DB.files, inc = fs.filter(f => f.dir==='in');
+  const st = f => f.dir==='out' ? (f.state==='missing'?'отправлен · исходник удалён':'отправлен вами')
+    : 'от '+esc(f.from)+' · '+({done:'получен', failed:'ошибка', loading:'загружается'}[f.state]||'');
+  $('dbBody').innerHTML = (fs.length ? `<div style="padding:0 16px 8px;display:flex;gap:8px;flex-wrap:wrap">
+        ${inc.length?`<button class="btn ghost" onclick="wipeAsk('files_clear')">Удалить полученные</button>`:''}</div>`
+      + fs.map(f => `<div class="row"><div class="fic">${(f.mime||'').startsWith('image/')?'🖼':'📄'}</div>
+        <div class="body"><div class="name" style="font-weight:500">${esc(f.name)}</div><div class="sub">${size(f.disk)} · ${st(f)}</div></div>
+        <button class="act red" onclick="delFile('${f.fid}')">удалить</button></div>`).join('')
+    : '<div class="empty">Файлов нет</div>');
+}
+</script></body></html>

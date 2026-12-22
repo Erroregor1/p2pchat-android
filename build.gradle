@@ -1,0 +1,4 @@
+plugins {
+    // Android 17 (API 37) требует AGP 8.9.0 или новее
+    id 'com.android.application' version '8.9.0' apply false
+}
